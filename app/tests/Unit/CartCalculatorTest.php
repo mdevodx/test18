@@ -31,6 +31,8 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
         self::assertSame(450, $result['delivery']['cost']);
         self::assertSame(2160, $result['total']);
         self::assertSame([684, 1476], array_column($result['payments'], 'amount'));
+        self::assertSame([0, 450], array_column($result['payments'], 'delivery_amount'));
+        self::assertSame(1710, array_sum(array_column($result['items'], 'total')));
         self::assertSame($result['total'], array_sum(array_column($result['payments'], 'amount')));
     }
 
@@ -49,7 +51,7 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
 
     public function testExpiredCategorySaleFallsBackToTheNextBestActiveCategory(): void
     {
-        $result = $this->calculator('2026-12-11T12:00:00+03:00')->calculate([
+        $result = $this->calculator('2026-12-10T21:00:00+00:00')->calculate([
             'items' => [
                 ['product_id' => 'product-a', 'quantity' => 1],
             ],
@@ -59,7 +61,19 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
         self::assertSame(850, $result['items'][0]['total']);
     }
 
-    public function testExpiredAndBelowMinimumPromoCodesAreRejected(): void
+    public function testCategoryPromotionIsActiveThroughItsLastMoscowSecond(): void
+    {
+        $result = $this->calculator('2026-12-10T20:59:59+00:00')->calculate([
+            'items' => [
+                ['product_id' => 'product-a', 'quantity' => 1],
+            ],
+        ]);
+
+        self::assertSame('child', $result['items'][0]['discounts']['category_promotion']);
+        self::assertSame(800, $result['items'][0]['total']);
+    }
+
+    public function testExpiredPromoCodeIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('invalid or expired');
@@ -74,14 +88,61 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
     public function testPromoMinimumUsesGoodsAfterAutomaticDiscounts(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('minimum order of 2000 RUB');
+        $this->expectExceptionMessage('minimum order of 900 RUB');
         $this->calculator()->calculate([
             'registered_customer' => true,
-            'promo_code' => 'MIN2000',
+            'promo_code' => 'MIN900',
             'items' => [
                 ['product_id' => 'product-a', 'quantity' => 1],
             ],
         ]);
+    }
+
+    public function testPromoMinimumIsCheckedBeforeApplyingThePromoDiscount(): void
+    {
+        $result = $this->calculator()->calculate([
+            'registered_customer' => true,
+            'promo_code' => 'MIN1800',
+            'items' => [
+                ['product_id' => 'product-a', 'quantity' => 1],
+                ['product_id' => 'product-b', 'quantity' => 1],
+            ],
+        ]);
+
+        self::assertSame('MIN1800', $result['discounts']['promo_code_applied']);
+        self::assertSame(1710, $result['merchandise_total']);
+    }
+
+    public function testHalfRublesRoundUpAndLineTotalsReconcile(): void
+    {
+        $result = $this->calculator()->calculate([
+            'registered_customer' => true,
+            'delivery' => 'express',
+            'items' => [
+                ['product_id' => 'rounding', 'quantity' => 1],
+            ],
+        ]);
+
+        self::assertSame(1, $result['items'][0]['discounts']['registered_customer']);
+        self::assertSame(9, $result['items'][0]['total']);
+        self::assertSame(9, $result['merchandise_total']);
+        self::assertSame(909, $result['total']);
+        self::assertSame($result['merchandise_total'], array_sum(array_column($result['items'], 'total')));
+        self::assertSame($result['total'], array_sum(array_column($result['payments'], 'amount')));
+    }
+
+    public function testDeliveryGoesToLexicallyFirstCompanyWhenGoodsAmountsTie(): void
+    {
+        $result = $this->calculator()->calculate([
+            'items' => [
+                ['product_id' => 'tie-a', 'quantity' => 1],
+                ['product_id' => 'tie-b', 'quantity' => 1],
+            ],
+        ]);
+
+        self::assertSame([950, 500], array_column($result['payments'], 'amount'));
+        self::assertSame([450, 0], array_column($result['payments'], 'delivery_amount'));
+        self::assertSame($result['total'], array_sum(array_column($result['payments'], 'amount')));
     }
 
     public function testCatalogContainsTenCategoriesAndOneHundredProducts(): void
@@ -105,6 +166,9 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
                 ['id' => 'product-a', 'name' => 'Product A', 'price' => 1000, 'category_ids' => ['child', 'other', 'hidden'], 'company_id' => 'company-a'],
                 ['id' => 'product-b', 'name' => 'Product B', 'price' => 1200, 'category_ids' => ['hidden'], 'company_id' => 'company-b'],
                 ['id' => 'expensive', 'name' => 'Expensive item', 'price' => 10000, 'category_ids' => ['child'], 'company_id' => 'company-a'],
+                ['id' => 'rounding', 'name' => 'Rounding item', 'price' => 10, 'category_ids' => ['hidden'], 'company_id' => 'company-a'],
+                ['id' => 'tie-a', 'name' => 'Tie A', 'price' => 500, 'category_ids' => ['hidden'], 'company_id' => 'company-a'],
+                ['id' => 'tie-b', 'name' => 'Tie B', 'price' => 500, 'category_ids' => ['hidden'], 'company_id' => 'company-b'],
             ],
             'companies' => [
                 ['id' => 'company-a', 'name' => 'Company A'],
@@ -126,11 +190,18 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
                     'minimum_order' => null,
                 ],
                 [
-                    'code' => 'MIN2000',
+                    'code' => 'MIN900',
                     'discount_percent' => 5,
                     'starts_at' => '2026-01-01T00:00:00+03:00',
                     'ends_at' => '2027-01-01T00:00:00+03:00',
-                    'minimum_order' => 2000,
+                    'minimum_order' => 900,
+                ],
+                [
+                    'code' => 'MIN1800',
+                    'discount_percent' => 10,
+                    'starts_at' => '2026-01-01T00:00:00+03:00',
+                    'ends_at' => '2027-01-01T00:00:00+03:00',
+                    'minimum_order' => 1800,
                 ],
             ],
             'rules' => [
