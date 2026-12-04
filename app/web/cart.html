@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7f2">
+    <title>Корзина — Fitmarket</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #17231d;
+            background: #f5f7f2;
+            font-synthesis: none;
+            text-rendering: optimizeLegibility;
+            --muted: #748078;
+            --line: #e4e9e2;
+            --green: #245c3b;
+            --lime: #d3f36b;
+            --card: #fff;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; min-width: 320px; }
+        button, input, select { font: inherit; }
+        button { cursor: pointer; }
+        [v-cloak] { display: none; }
+        .page { width: min(1200px, calc(100% - 40px)); margin: 0 auto; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+        .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 850; letter-spacing: -.04em; }
+        .brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px; color: #173a27; background: var(--lime); font-size: 19px; }
+        .back-link { color: var(--green); font-size: 14px; font-weight: 700; text-decoration: none; }
+        .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 26px 0 24px; }
+        .eyebrow { margin: 0 0 8px; color: var(--green); font-size: 11px; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; }
+        h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.055em; }
+        .hero-copy { max-width: 510px; margin: 13px 0 0; color: var(--muted); line-height: 1.6; }
+        .hero-badge { flex: 0 0 auto; padding: 12px 16px; border: 1px solid #dfe8d6; border-radius: 999px; background: #edf5e6; color: var(--green); font-size: 13px; font-weight: 750; }
+        .toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) auto; gap: 12px; margin: 12px 0 20px; }
+        .field { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px; outline: none; background: var(--card); color: inherit; }
+        .field:focus { border-color: #80a58c; box-shadow: 0 0 0 3px #245c3b18; }
+        .registered-toggle { display: flex; align-items: center; gap: 10px; padding: 0 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); color: #39463e; font-size: 13px; font-weight: 700; white-space: nowrap; }
+        .registered-toggle input { width: 17px; height: 17px; accent-color: var(--green); }
+        .columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, .85fr); align-items: start; gap: 18px; }
+        .panel { border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: 0 12px 32px #1c332208; }
+        .panel-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 21px 22px 15px; }
+        h2 { margin: 0; font-size: 20px; letter-spacing: -.035em; }
+        .count, .muted { color: var(--muted); font-size: 13px; }
+        .product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 16px 16px; }
+        .product { display: flex; flex-direction: column; min-height: 160px; padding: 15px; border: 1px solid #edf0eb; border-radius: 15px; background: #fcfdfa; }
+        .product-category { margin-bottom: 8px; color: var(--muted); font-size: 11px; }
+        .product h3 { margin: 0; font-size: 14px; line-height: 1.4; }
+        .product-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 16px; }
+        .price { font-size: 15px; font-weight: 850; white-space: nowrap; }
+        .button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 15px; border: 0; border-radius: 12px; background: var(--green); color: white; font-size: 13px; font-weight: 800; transition: background .15s, transform .15s; }
+        .button:hover:not(:disabled) { transform: translateY(-1px); background: #19482d; }
+        .button:disabled { cursor: not-allowed; opacity: .48; }
+        .button-secondary { border: 1px solid var(--line); background: #fff; color: #344239; }
+        .button-secondary:hover:not(:disabled) { background: #f3f6f1; }
+        .pagination { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 16px 17px; }
+        .pagination .button { min-height: 34px; padding: 0 11px; }
+        .cart-panel { position: sticky; top: 16px; overflow: hidden; }
+        .cart-empty { padding: 20px 22px 24px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+        .cart-lines { display: grid; gap: 0; padding: 0 20px; }
+        .cart-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 0; border-top: 1px solid #edf0eb; }
+        .cart-line-name { align-self: center; font-size: 13px; font-weight: 750; line-height: 1.4; }
+        .remove { border: 0; background: transparent; color: #8a938c; font-size: 20px; line-height: 1; }
+        .cart-line-tools { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; }
+        .quantity { width: 76px; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; }
+        .line-price { margin-left: auto; font-size: 13px; font-weight: 750; }
+        .cart-controls { display: grid; gap: 13px; padding: 18px 20px; border-top: 1px solid var(--line); }
+        .control-label { display: block; margin-bottom: 7px; color: #435047; font-size: 12px; font-weight: 800; }
+        .promo-input { text-transform: uppercase; }
+        .delivery-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .delivery-option { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 0 10px; border: 1px solid var(--line); border-radius: 11px; color: #445148; font-size: 12px; font-weight: 700; }
+        .delivery-option input { accent-color: var(--green); }
+        .calculate-button { width: 100%; min-height: 48px; background: #b7e34c; color: #1b2b1f; font-size: 14px; }
+        .calculate-button:hover:not(:disabled) { background: #a7d637; }
+        .error { margin: 0 20px 18px; padding: 12px 14px; border: 1px solid #f1c8bd; border-radius: 12px; background: #fff4f1; color: #9c3d2c; font-size: 13px; line-height: 1.45; }
+        .result { margin: 18px 0 48px; padding: 22px; }
+        .result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+        .result-header p { margin: 0; color: var(--muted); font-size: 12px; }
+        .result-lines { display: grid; border-top: 1px solid var(--line); }
+        .result-line { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(3, minmax(90px, auto)); gap: 12px; align-items: center; padding: 13px 0; border-bottom: 1px solid #edf0eb; font-size: 13px; }
+        .result-item-name { font-weight: 750; }
+        .result-item-detail { margin-top: 4px; color: var(--muted); font-size: 11px; }
+        .result-number { text-align: right; white-space: nowrap; }
+        .discount-detail { color: #277044; font-size: 11px; line-height: 1.5; }
+        .summary { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); gap: 24px; padding-top: 19px; }
+        .summary-list { display: grid; align-content: start; gap: 11px; }
+        .summary-row { display: flex; justify-content: space-between; gap: 16px; color: #556158; font-size: 13px; }
+        .summary-row strong { color: #1d2b22; text-align: right; }
+        .summary-row.total { margin-top: 3px; padding-top: 12px; border-top: 1px solid var(--line); color: #17231d; font-size: 17px; font-weight: 850; }
+        .gift { color: #277044 !important; }
+        .payments { padding: 15px; border-radius: 14px; background: #f5f8f2; }
+        .payments h3 { margin: 0 0 10px; font-size: 13px; }
+        .payment { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 9px 0; border-top: 1px solid #e6ece2; font-size: 12px; }
+        .payment small { grid-column: 1 / -1; color: var(--muted); }
+        .loading, .empty-products { padding: 28px 20px; color: var(--muted); text-align: center; font-size: 14px; }
+        footer { padding: 0 0 28px; color: var(--muted); text-align: center; font-size: 11px; }
+        @media (max-width: 850px) {
+            .columns { grid-template-columns: 1fr; }
+            .cart-panel { position: static; }
+            .toolbar { grid-template-columns: 1fr 1.3fr; }
+            .registered-toggle { grid-column: 1 / -1; min-height: 44px; }
+        }
+        @media (max-width: 560px) {
+            .page { width: min(100% - 24px, 480px); }
+            .topbar { padding: 16px 0; }
+            .hero { align-items: start; flex-direction: column; padding-top: 24px; }
+            .hero-badge { display: none; }
+            .toolbar { grid-template-columns: 1fr; }
+            .registered-toggle { grid-column: auto; }
+            .product-grid { grid-template-columns: 1fr; padding: 0 12px 12px; }
+            .product { min-height: 135px; }
+            .panel-heading { padding-right: 16px; padding-left: 16px; }
+            .result { padding: 16px; }
+            .result-line { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; }
+            .result-item-name { grid-column: 1 / -1; }
+            .result-number { text-align: left; }
+            .result-number:last-child { text-align: right; }
+            .summary { grid-template-columns: 1fr; gap: 18px; }
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="page" v-cloak>
+    <header class="topbar">
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true">F</span>
+            <span>FITMARKET</span>
+        </a>
+        <a class="back-link" href="/">← На главную</a>
+    </header>
+
+    <section class="hero">
+        <div>
+            <p class="eyebrow">Питание · одежда · инвентарь</p>
+            <h1>Проверка корзины</h1>
+            <p class="hero-copy">Добавьте товары, примените условия и посмотрите расчёт каждой строки, доставки и платежей. Итог считает API.</p>
+        </div>
+        <div class="hero-badge">Цены в рублях · время МСК</div>
+    </section>
+
+    <div v-if="catalogError" class="error" role="alert">{{ catalogError }}</div>
+    <div v-if="loadingCatalog" class="loading">Загружаем каталог…</div>
+
+    <template v-else-if="catalog">
+        <section class="toolbar" aria-label="Поиск товаров">
+            <select v-model="selectedCategory" class="field" aria-label="Категория" @change="invalidateResult">
+                <option value="">Все категории</option>
+                <option v-for="category in catalog.categories" :key="category.id" :value="category.id">
+                    {{ category.name }}{{ category.visible ? '' : ' · скрытая акция' }}
+                </option>
+            </select>
+            <input v-model="search" class="field" type="search" placeholder="Найти товар…" aria-label="Найти товар" @input="page = 1; invalidateResult()">
+            <label class="registered-toggle">
+                <input v-model="registeredCustomer" type="checkbox" @change="invalidateResult">
+                Зарегистрированный клиент −5%
+            </label>
+        </section>
+
+        <main class="columns">
+            <section class="panel" aria-labelledby="products-heading">
+                <div class="panel-heading">
+                    <h2 id="products-heading">Каталог</h2>
+                    <span class="count">{{ filteredProducts.length }} товаров</span>
+                </div>
+                <div v-if="visibleProducts.length" class="product-grid">
+                    <article v-for="product in visibleProducts" :key="product.id" class="product">
+                        <div class="product-category">{{ productCategory(product) }}</div>
+                        <h3>{{ product.name }}</h3>
+                        <div class="product-bottom">
+                            <span class="price">{{ money(product.price) }}</span>
+                            <button class="button button-secondary" type="button" @click="addProduct(product)">
+                                {{ quantityInCart(product.id) ? `В корзине · ${quantityInCart(product.id)}` : 'Добавить' }}
+                            </button>
+                        </div>
+                    </article>
+                </div>
+                <div v-else class="empty-products">Ничего не найдено. Измените фильтр или поисковый запрос.</div>
+                <nav v-if="pageCount > 1" class="pagination" aria-label="Страницы каталога">
+                    <button class="button button-secondary" type="button" :disabled="page === 1" @click="page--; invalidateResult()">Назад</button>
+                    <span class="muted">{{ page }} / {{ pageCount }}</span>
+                    <button class="button button-secondary" type="button" :disabled="page === pageCount" @click="page++; invalidateResult()">Далее</button>
+                </nav>
+            </section>
+
+            <aside class="panel cart-panel" aria-labelledby="cart-heading">
+                <div class="panel-heading">
+                    <h2 id="cart-heading">Ваша корзина</h2>
+                    <span class="count">{{ cartQuantity }} шт.</span>
+                </div>
+                <div v-if="cart.length" class="cart-lines">
+                    <div v-for="line in cart" :key="line.product_id" class="cart-line">
+                        <span class="cart-line-name">{{ productById(line.product_id)?.name }}</span>
+                        <button class="remove" type="button" :aria-label="`Удалить ${productById(line.product_id)?.name}`" @click="removeProduct(line.product_id)">×</button>
+                        <div class="cart-line-tools">
+                            <input v-model.number="line.quantity" class="quantity" type="number" min="1" max="99" step="1" :aria-label="`Количество: ${productById(line.product_id)?.name}`" @input="invalidateResult" @change="normalizeQuantity(line)">
+                            <span class="muted">{{ money(productById(line.product_id).price) }} / шт.</span>
+                            <span class="line-price">{{ money(productById(line.product_id).price * line.quantity) }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="cart-empty">Пока пусто. Выберите товары из каталога, чтобы проверить расчёт.</div>
+
+                <div class="cart-controls">
+                    <div>
+                        <label class="control-label" for="promo">Промокод</label>
+                        <input id="promo" v-model="promoCode" class="field promo-input" type="text" autocomplete="off" placeholder="Например, WELCOME10" @input="invalidateResult">
+                    </div>
+                    <div>
+                        <span class="control-label">Доставка</span>
+                        <div class="delivery-options">
+                            <label class="delivery-option">
+                                <input v-model="delivery" type="radio" value="standard" @change="invalidateResult">
+                                Стандартная
+                            </label>
+                            <label class="delivery-option">
+                                <input v-model="delivery" type="radio" value="express" @change="invalidateResult">
+                                Экспресс
+                            </label>
+                        </div>
+                    </div>
+                    <button class="button calculate-button" type="button" :disabled="!cart.length || calculating" @click="calculateCart">
+                        {{ calculating ? 'Считаем…' : 'Рассчитать корзину' }}
+                    </button>
+                </div>
+                <div v-if="error" class="error" role="alert">{{ error }}</div>
+            </aside>
+        </main>
+
+        <section v-if="result" class="panel result" aria-labelledby="result-heading" aria-live="polite">
+            <div class="result-header">
+                <h2 id="result-heading">Результат расчёта</h2>
+                <p>Все суммы рассчитаны сервером · {{ result.timezone }}</p>
+            </div>
+            <div class="result-lines">
+                <div class="result-line result-item-name">
+                    <span>Товар</span><span class="result-number">Цена × кол-во</span><span class="result-number">Скидки</span><span class="result-number">Итого</span>
+                </div>
+                <div v-for="line in result.items" :key="line.product_id" class="result-line">
+                    <div>
+                        <div class="result-item-name">{{ line.name }}</div>
+                        <div class="result-item-detail">Строка до скидок: {{ money(line.subtotal) }}</div>
+                    </div>
+                    <div class="result-number">{{ money(line.unit_price) }} × {{ line.quantity }}</div>
+                    <div class="result-number discount-detail">
+                        <div v-if="line.discounts.registered_customer">Клиент: −{{ money(line.discounts.registered_customer) }}</div>
+                        <div v-if="line.discounts.category">Категория{{ line.discounts.category_promotion ? ` · ${categoryPromotionName(line.discounts.category_promotion)}` : '' }}: −{{ money(line.discounts.category) }}</div>
+                        <div v-if="line.discounts.promo_code">Промокод: −{{ money(line.discounts.promo_code) }}</div>
+                        <div v-if="!line.discounts.registered_customer && !line.discounts.category && !line.discounts.promo_code">—</div>
+                    </div>
+                    <strong class="result-number">{{ money(line.total) }}</strong>
+                </div>
+            </div>
+
+            <div class="summary">
+                <div class="summary-list">
+                    <div class="summary-row"><span>Товары после скидок</span><strong>{{ money(result.merchandise_total) }}</strong></div>
+                    <div class="summary-row"><span>Скидка клиента</span><strong>−{{ money(result.discounts.registered_customer) }}</strong></div>
+                    <div class="summary-row"><span>Скидка категории</span><strong>−{{ money(result.discounts.category) }}</strong></div>
+                    <div class="summary-row"><span>Промокод{{ result.discounts.promo_code_applied ? ` · ${result.discounts.promo_code_applied}` : '' }}</span><strong>−{{ money(result.discounts.promo_code) }}</strong></div>
+                    <div class="summary-row"><span>Доставка · {{ result.delivery.type === 'express' ? 'экспресс' : 'стандартная' }}</span><strong>{{ result.delivery.cost ? money(result.delivery.cost) : 'Бесплатно' }}</strong></div>
+                    <div class="summary-row gift"><span>Подарок</span><strong>{{ result.gift ? `${result.gift.name} × ${result.gift.quantity}` : 'Не начислен' }}</strong></div>
+                    <div class="summary-row total"><span>Итого к оплате</span><strong>{{ money(result.total) }}</strong></div>
+                </div>
+                <div class="payments">
+                    <h3>Платежи по юрлицам</h3>
+                    <div v-for="payment in result.payments" :key="payment.company_id" class="payment">
+                        <strong>{{ payment.company_name }}</strong>
+                        <strong>{{ money(payment.amount) }}</strong>
+                        <small>Товары {{ money(payment.goods_amount) }} · доставка {{ money(payment.delivery_amount) }}</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+    <footer>Демонстрационная корзина · расчёты выполняются API магазина</footer>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script>
+const { createApp } = Vue;
+
+createApp({
+    data() {
+        return {
+            catalog: null,
+            cart: [],
+            selectedCategory: '',
+            search: '',
+            page: 1,
+            pageSize: 12,
+            registeredCustomer: false,
+            promoCode: '',
+            delivery: 'standard',
+            result: null,
+            error: '',
+            catalogError: '',
+            loadingCatalog: true,
+            calculating: false,
+        };
+    },
+    computed: {
+        filteredProducts() {
+            const query = this.search.trim().toLocaleLowerCase('ru-RU');
+
+            return this.catalog.products.filter((product) => {
+                const matchesCategory = !this.selectedCategory || product.category_ids.includes(this.selectedCategory);
+                const matchesSearch = !query || product.name.toLocaleLowerCase('ru-RU').includes(query);
+
+                return matchesCategory && matchesSearch;
+            });
+        },
+        visibleProducts() {
+            const start = (this.page - 1) * this.pageSize;
+
+            return this.filteredProducts.slice(start, start + this.pageSize);
+        },
+        pageCount() {
+            return Math.max(1, Math.ceil(this.filteredProducts.length / this.pageSize));
+        },
+        cartQuantity() {
+            return this.cart.reduce((total, line) => total + line.quantity, 0);
+        },
+    },
+    watch: {
+        selectedCategory() {
+            this.page = 1;
+        },
+        search() {
+            this.page = 1;
+        },
+    },
+    methods: {
+        async loadCatalog() {
+            try {
+                const response = await fetch('/api/catalog');
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message || 'Не удалось загрузить каталог.');
+                }
+                this.catalog = payload;
+            } catch (error) {
+                this.catalogError = error instanceof Error ? error.message : String(error);
+            } finally {
+                this.loadingCatalog = false;
+            }
+        },
+        productById(id) {
+            return this.catalog.products.find((product) => product.id === id);
+        },
+        productCategory(product) {
+            const category = this.catalog.categories.find((entry) => product.category_ids.includes(entry.id));
+
+            return category ? category.name : 'Без категории';
+        },
+        categoryPromotionName(categoryId) {
+            return this.catalog.categories.find((category) => category.id === categoryId)?.name || categoryId;
+        },
+        quantityInCart(productId) {
+            return this.cart.find((line) => line.product_id === productId)?.quantity || 0;
+        },
+        addProduct(product) {
+            const line = this.cart.find((entry) => entry.product_id === product.id);
+            if (line) {
+                if (line.quantity >= 99) {
+                    this.error = 'Количество одного товара не может превышать 99.';
+
+                    return;
+                }
+                line.quantity += 1;
+            } else {
+                this.cart.push({ product_id: product.id, quantity: 1 });
+            }
+            this.invalidateResult();
+        },
+        removeProduct(productId) {
+            this.cart = this.cart.filter((line) => line.product_id !== productId);
+            this.invalidateResult();
+        },
+        normalizeQuantity(line) {
+            const value = Number(line.quantity);
+            line.quantity = Number.isFinite(value) ? Math.min(99, Math.max(1, Math.trunc(value))) : 1;
+            this.invalidateResult();
+        },
+        invalidateResult() {
+            this.result = null;
+            this.error = '';
+        },
+        money(value) {
+            return new Intl.NumberFormat('ru-RU', {
+                style: 'currency',
+                currency: 'RUB',
+                maximumFractionDigits: 0,
+            }).format(value);
+        },
+        async calculateCart() {
+            this.invalidateResult();
+            this.calculating = true;
+            try {
+                const response = await fetch('/api/cart/calculate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        registered_customer: this.registeredCustomer,
+                        items: this.cart.map((line) => ({
+                            product_id: line.product_id,
+                            quantity: line.quantity,
+                        })),
+                        promo_code: this.promoCode.trim(),
+                        delivery: this.delivery,
+                    }),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message || `Ошибка расчёта (${response.status}).`);
+                }
+                this.result = payload;
+            } catch (error) {
+                this.error = error instanceof Error ? error.message : String(error);
+            } finally {
+                this.calculating = false;
+            }
+        },
+    },
+    mounted() {
+        this.loadCatalog();
+    },
+}).mount('#app');
+</script>
+</body>
+</html>

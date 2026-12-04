@@ -14,6 +14,10 @@ $items = [
         'url' => ['/site/index'],
     ],
     [
+        'label' => 'Корзина',
+        'url' => ['/cart.html'],
+    ],
+    [
         'label' => 'About',
         'url' => ['/site/about'],
     ],

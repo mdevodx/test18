@@ -13,6 +13,10 @@ docker compose up -d --build
 Open [http://localhost:8080](http://localhost:8080). If you change `.env`,
 restart the stack with `docker compose up -d`.
 
+The Vue cart page is at [http://localhost:8080/cart.html](http://localhost:8080/cart.html).
+It loads products from the catalog API and submits cart calculations to the
+same API. Vue is loaded from unpkg, so the browser needs internet access.
+
 
 
 ## Useful commands
