@@ -195,7 +195,7 @@
                         <span class="cart-line-name">{{ productById(line.product_id)?.name }}</span>
                         <button class="remove" type="button" :aria-label="`Удалить ${productById(line.product_id)?.name}`" @click="removeProduct(line.product_id)">×</button>
                         <div class="cart-line-tools">
-                            <input v-model.number="line.quantity" class="quantity" type="number" min="1" max="99" step="1" :aria-label="`Количество: ${productById(line.product_id)?.name}`" @input="invalidateResult" @change="normalizeQuantity(line)">
+                            <input v-model.number="line.quantity" class="quantity" type="number" min="1" step="1" :aria-label="`Количество: ${productById(line.product_id)?.name}`" @input="invalidateResult" @change="normalizeQuantity(line)">
                             <span class="muted">{{ money(productById(line.product_id).price) }} / шт.</span>
                             <span class="line-price">{{ money(productById(line.product_id).price * line.quantity) }}</span>
                         </div>
@@ -211,13 +211,9 @@
                     <div>
                         <span class="control-label">Доставка</span>
                         <div class="delivery-options">
-                            <label class="delivery-option">
-                                <input v-model="delivery" type="radio" value="standard" @change="invalidateResult">
-                                Стандартная
-                            </label>
-                            <label class="delivery-option">
-                                <input v-model="delivery" type="radio" value="express" @change="invalidateResult">
-                                Экспресс
+                            <label v-for="(price, type) in catalog.rules.shipping" :key="type" class="delivery-option">
+                                <input v-model="delivery" type="radio" :value="type" @change="invalidateResult">
+                                {{ deliveryName(type) }} · {{ money(price) }}
                             </label>
                         </div>
                     </div>
@@ -260,7 +256,7 @@
                     <div class="summary-row"><span>Скидка клиента</span><strong>−{{ money(result.discounts.registered_customer) }}</strong></div>
                     <div class="summary-row"><span>Скидка категории</span><strong>−{{ money(result.discounts.category) }}</strong></div>
                     <div class="summary-row"><span>Промокод{{ result.discounts.promo_code_applied ? ` · ${result.discounts.promo_code_applied}` : '' }}</span><strong>−{{ money(result.discounts.promo_code) }}</strong></div>
-                    <div class="summary-row"><span>Доставка · {{ result.delivery.type === 'express' ? 'экспресс' : 'стандартная' }}</span><strong>{{ result.delivery.cost ? money(result.delivery.cost) : 'Бесплатно' }}</strong></div>
+                    <div class="summary-row"><span>Доставка · {{ deliveryName(result.delivery.type) }}</span><strong>{{ result.delivery.cost ? money(result.delivery.cost) : 'Бесплатно' }}</strong></div>
                     <div class="summary-row gift"><span>Подарок</span><strong>{{ result.gift ? `${result.gift.name} × ${result.gift.quantity}` : 'Не начислен' }}</strong></div>
                     <div class="summary-row total"><span>Итого к оплате</span><strong>{{ money(result.total) }}</strong></div>
                 </div>
@@ -293,7 +289,7 @@ createApp({
             pageSize: 12,
             registeredCustomer: false,
             promoCode: '',
-            delivery: 'standard',
+            delivery: '',
             result: null,
             error: '',
             catalogError: '',
@@ -340,7 +336,12 @@ createApp({
                 if (!response.ok) {
                     throw new Error(payload.error?.message || 'Не удалось загрузить каталог.');
                 }
+                const shippingOptions = Object.keys(payload.rules?.shipping ?? {});
+                if (shippingOptions.length === 0) {
+                    throw new Error('В каталоге не настроены способы доставки.');
+                }
                 this.catalog = payload;
+                this.delivery = shippingOptions[0];
             } catch (error) {
                 this.catalogError = error instanceof Error ? error.message : String(error);
             } finally {
@@ -358,17 +359,15 @@ createApp({
         categoryPromotionName(categoryId) {
             return this.catalog.categories.find((category) => category.id === categoryId)?.name || categoryId;
         },
+        deliveryName(type) {
+            return type === 'express_price' ? 'Экспресс' : type;
+        },
         quantityInCart(productId) {
             return this.cart.find((line) => line.product_id === productId)?.quantity || 0;
         },
         addProduct(product) {
             const line = this.cart.find((entry) => entry.product_id === product.id);
             if (line) {
-                if (line.quantity >= 99) {
-                    this.error = 'Количество одного товара не может превышать 99.';
-
-                    return;
-                }
                 line.quantity += 1;
             } else {
                 this.cart.push({ product_id: product.id, quantity: 1 });
@@ -381,7 +380,7 @@ createApp({
         },
         normalizeQuantity(line) {
             const value = Number(line.quantity);
-            line.quantity = Number.isFinite(value) ? Math.min(99, Math.max(1, Math.trunc(value))) : 1;
+            line.quantity = Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : 1;
             this.invalidateResult();
         },
         invalidateResult() {

@@ -53,18 +53,20 @@ final class CartCalculator
             throw new InvalidArgumentException('registered_customer must be a boolean.');
         }
 
-        $deliveryType = $cart['delivery'] ?? 'standard';
-        if (!is_string($deliveryType) || !in_array($deliveryType, ['standard', 'express'], true)) {
-            throw new InvalidArgumentException('delivery must be "standard" or "express".');
+        $rules = $this->catalogRules();
+        $shipping = $this->shippingOptions($rules['shipping'] ?? null);
+        $deliveryType = $cart['delivery'] ?? (string)array_key_first($shipping);
+        if (!is_string($deliveryType) || !array_key_exists($deliveryType, $shipping)) {
+            throw new InvalidArgumentException('delivery must match a shipping option in the catalog.');
         }
 
         $items = $cart['items'] ?? null;
-        if (!is_array($items) || !array_is_list($items) || $items === [] || count($items) > 50) {
-            throw new InvalidArgumentException('items must be a list containing between 1 and 50 entries.');
+        if (!is_array($items) || !array_is_list($items) || $items === []) {
+            throw new InvalidArgumentException('items must be a non-empty list.');
         }
 
         $customerPercent = $registeredCustomer
-            ? (int)($this->catalogRules()['registered_customer_discount_percent'] ?? 5)
+            ? (int)($rules['registered_customer_discount_percent'] ?? 5)
             : 0;
         $lines = [];
         $automaticDiscountedTotal = 0;
@@ -79,8 +81,8 @@ final class CartCalculator
             if (!is_string($productId) || !isset($this->products[$productId])) {
                 throw new InvalidArgumentException('Each item must contain a valid product_id.');
             }
-            if (!is_int($quantity) || $quantity < 1 || $quantity > 99) {
-                throw new InvalidArgumentException('Item quantity must be an integer between 1 and 99.');
+            if (!is_int($quantity) || $quantity < 1) {
+                throw new InvalidArgumentException('Item quantity must be a positive integer.');
             }
 
             $product = $this->products[$productId];
@@ -143,7 +145,6 @@ final class CartCalculator
         }
         unset($line);
 
-        $rules = $this->catalogRules();
         $gift = null;
         if ($merchandiseTotal >= (int)$rules['gift']['minimum_goods_total']) {
             $gift = [
@@ -152,7 +153,12 @@ final class CartCalculator
             ];
         }
 
-        $deliveryCost = $this->deliveryCost($deliveryType, $merchandiseTotal, $rules['shipping']);
+        $deliveryCost = $this->deliveryCost(
+            $deliveryType,
+            $merchandiseTotal,
+            $shipping,
+            $rules['free_from_goods_total'] ?? null,
+        );
         $deliveryCompanyId = $this->deliveryCompany($companyGoods);
         $payments = $this->payments($companyGoods, $deliveryCompanyId, $deliveryCost);
         $total = $merchandiseTotal + $deliveryCost;
@@ -269,19 +275,53 @@ final class CartCalculator
     }
 
     /**
-     * @param array<string, mixed> $shipping
+     * @param array<array-key, int> $shipping
      */
-    private function deliveryCost(string $type, int $goodsTotal, array $shipping): int
+    private function deliveryCost(
+        string $type,
+        int $goodsTotal,
+        array $shipping,
+        mixed $freeFromGoodsTotal,
+    ): int
     {
-        if ($type === 'express') {
-            return (int)$shipping['express_price'];
+        if (!is_int($freeFromGoodsTotal) || $freeFromGoodsTotal < 0) {
+            throw new RuntimeException('The catalog free delivery threshold must be a non-negative integer.');
         }
 
-        if ($goodsTotal >= (int)$shipping['free_from_goods_total']) {
+        $price = $shipping[$type] ?? null;
+        if (!is_int($price)) {
+            throw new RuntimeException('The catalog contains an invalid shipping option.');
+        }
+        if ($type === 'express_price') {
+            return $price;
+        }
+
+        if ($goodsTotal >= $freeFromGoodsTotal) {
             return 0;
         }
 
-        return (int)$shipping['standard_price'];
+        return $price;
+    }
+
+    /**
+     * @return array<array-key, int>
+     */
+    private function shippingOptions(mixed $shipping): array
+    {
+        if (!is_array($shipping) || $shipping === []) {
+            throw new RuntimeException('The catalog must contain at least one shipping option.');
+        }
+
+        $options = [];
+        foreach ($shipping as $type => $price) {
+            $type = (string)$type;
+            if ($type === '' || !is_int($price) || $price < 0) {
+                throw new RuntimeException('The catalog contains an invalid shipping option.');
+            }
+            $options[$type] = $price;
+        }
+
+        return $options;
     }
 
     /**

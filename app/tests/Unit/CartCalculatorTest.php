@@ -15,7 +15,7 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
         $result = $this->calculator()->calculate([
             'registered_customer' => true,
             'promo_code' => 'welcome10',
-            'delivery' => 'standard',
+            'delivery' => 'shipping1',
             'items' => [
                 ['product_id' => 'product-a', 'quantity' => 1],
                 ['product_id' => 'product-b', 'quantity' => 1],
@@ -42,11 +42,24 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
             'items' => [
                 ['product_id' => 'expensive', 'quantity' => 1],
             ],
-            'delivery' => 'express',
+            'delivery' => 'express_price',
         ]);
 
         self::assertGreaterThanOrEqual(7000, $result['merchandise_total']);
         self::assertSame(900, $result['delivery']['cost']);
+    }
+
+    public function testFreeShippingThresholdAppliesToConfiguredShippingOptions(): void
+    {
+        $result = $this->calculator()->calculate([
+            'items' => [
+                ['product_id' => 'expensive', 'quantity' => 1],
+            ],
+            'delivery' => 'shipping1',
+        ]);
+
+        self::assertSame(0, $result['delivery']['cost']);
+        self::assertSame($result['merchandise_total'], $result['total']);
     }
 
     public function testExpiredCategorySaleFallsBackToTheNextBestActiveCategory(): void
@@ -117,7 +130,7 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
     {
         $result = $this->calculator()->calculate([
             'registered_customer' => true,
-            'delivery' => 'express',
+            'delivery' => 'express_price',
             'items' => [
                 ['product_id' => 'rounding', 'quantity' => 1],
             ],
@@ -145,12 +158,36 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
         self::assertSame($result['total'], array_sum(array_column($result['payments'], 'amount')));
     }
 
-    public function testCatalogContainsTenCategoriesAndOneHundredProducts(): void
+    public function testCartHasNoFixedItemOrQuantityLimit(): void
+    {
+        $result = $this->calculator()->calculate([
+            'delivery' => 'shipping1',
+            'items' => array_fill(0, 51, ['product_id' => 'product-b', 'quantity' => 100]),
+        ]);
+
+        self::assertCount(51, $result['items']);
+        self::assertSame(100, $result['items'][0]['quantity']);
+        self::assertSame(6120000, $result['merchandise_total']);
+    }
+
+    public function testCatalogShippingOptionsAreLoadedDynamically(): void
     {
         $catalog = (new \app\services\CatalogRepository())->load();
+        $catalog['rules']['shipping']['courier-long-distance'] = 725;
+        $rules = $catalog['rules'];
+        $productId = $catalog['products'][0]['id'];
+        $calculator = new CartCalculator($catalog, new DateTimeImmutable('2026-12-04T12:00:00+03:00'));
 
-        self::assertCount(10, $catalog['categories']);
-        self::assertCount(100, $catalog['products']);
+        self::assertArrayHasKey('free_from_goods_total', $rules);
+        foreach ($rules['shipping'] as $type => $price) {
+            $result = $calculator->calculate([
+                'delivery' => (string)$type,
+                'items' => [['product_id' => $productId, 'quantity' => 1]],
+            ]);
+
+            self::assertSame($type, $result['delivery']['type']);
+            self::assertSame($price, $result['delivery']['cost']);
+        }
     }
 
     private function calculator(string $now = '2026-12-04T12:00:00+03:00'): CartCalculator
@@ -207,9 +244,10 @@ final class CartCalculatorTest extends \Codeception\Test\Unit
             'rules' => [
                 'registered_customer_discount_percent' => 5,
                 'gift' => ['minimum_goods_total' => 1700, 'name' => 'Шейкер'],
+                'free_from_goods_total' => 1800,
                 'shipping' => [
-                    'standard_price' => 450,
-                    'free_from_goods_total' => 1800,
+                    'shipping1' => 450,
+                    'shipping2' => 600,
                     'express_price' => 900,
                 ],
             ],

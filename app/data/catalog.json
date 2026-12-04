@@ -25,7 +25,8 @@
   "rules": {
     "registered_customer_discount_percent": 5,
     "gift": {"minimum_goods_total": 5000, "name": "Шейкер 700 мл"},
-    "shipping": {"standard_price": 450, "free_from_goods_total": 8000, "express_price": 900}
+    "free_from_goods_total": 8000,
+    "shipping": {"shipping1": 250, "shipping2": 450, "express_price": 900}
   },
   "products": [
     {"id": "nutrition-01", "name": "Изотоник цитрус 500 г", "price": 990, "category_ids": ["nutrition"], "company_id": "sport_food"},
