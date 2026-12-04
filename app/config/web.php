@@ -26,6 +26,14 @@ $config = [
             // !!! insert a secret key in the following (if it is empty) - this is required by cookie validation
             'cookieValidationKey' => 'CYQ2vKg8r_85SEa9RUK6nwQA4AGsyc6Y',
         ],
+        'urlManager' => [
+            'enablePrettyUrl' => true,
+            'showScriptName' => false,
+            'rules' => [
+                'POST api/cart/calculate' => 'api/calculate',
+                'GET api/catalog' => 'api/catalog',
+            ],
+        ],
         'cache' => [
             'class' => \yii\caching\FileCache::class,
         ],
